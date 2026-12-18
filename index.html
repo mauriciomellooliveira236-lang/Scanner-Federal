@@ -1,0 +1,1280 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Scanner Loteria Federal — Centenas v5 (Jogo do Bicho)</title>
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- SheetJS para importação de planilhas XLSX / CSV -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <!-- Fonte Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #06130e;
+      color: #ecfdf5;
+    }
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0a1f17;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #14532d;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #16a34a;
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-gradient-to-br from-[#040d0a] via-[#071913] to-[#0b251c] text-emerald-50 selection:bg-emerald-500 selection:text-slate-950">
+
+  <!-- Toast / Notificação Flutuante -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden max-w-sm rounded-2xl border border-emerald-500/40 bg-[#0b261d]/95 px-4 py-3 text-sm font-medium text-emerald-100 shadow-2xl backdrop-blur-md transition-all">
+    <div class="flex items-center gap-2.5">
+      <span id="toastIcon" class="text-lg">✅</span>
+      <span id="toastText">Ação concluída!</span>
+    </div>
+  </div>
+
+  <!-- Cabeçalho Fixo -->
+  <header class="sticky top-0 z-30 border-b border-emerald-900/60 bg-[#05110d]/90 backdrop-blur-md">
+    <div class="mx-auto flex max-w-7xl flex-col gap-3 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+      <div class="flex items-center gap-3">
+        <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-cyan-400 via-emerald-400 to-amber-300 text-slate-950 shadow-lg shadow-emerald-500/20">
+          <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="3" width="7" height="7" rx="1"/>
+            <rect x="14" y="3" width="7" height="7" rx="1"/>
+            <rect x="3" y="14" width="7" height="7" rx="1"/>
+            <rect x="14" y="14" width="7" height="7" rx="1"/>
+          </svg>
+        </div>
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <h1 class="text-lg font-extrabold tracking-tight text-white sm:text-xl">Scanner Loteria Federal — Centenas v5</h1>
+            <span id="headerFiltersPill" class="rounded-full border border-cyan-400/45 bg-cyan-400/15 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-cyan-200">3 Filtros Ativos</span>
+            <span id="storageCountBadge" class="rounded-full border border-emerald-500/40 bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-bold text-emerald-200">500 sorteios na base</span>
+          </div>
+          <p class="text-xs text-emerald-300/80" id="headerSubtitle">Base Loteria Federal • Concursos 6018 a 6117 • 1º ao 5º Prêmio</p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <button type="button" onclick="openModal('modalAddDraw')" class="inline-flex items-center gap-1.5 rounded-xl border border-emerald-500/40 bg-emerald-500/15 px-3.5 py-2 text-xs font-semibold text-emerald-200 transition hover:bg-emerald-500/25 active:scale-95">
+          <span>➕</span> Novo Concurso / CSV
+        </button>
+        <button type="button" onclick="exportFilteredCSV()" class="inline-flex items-center gap-1.5 rounded-xl border border-amber-400/50 bg-amber-400/15 px-3.5 py-2 text-xs font-bold text-amber-200 transition hover:bg-amber-400/25 active:scale-95">
+          <span>📥</span> Exportar CSV
+        </button>
+        <button type="button" onclick="resetDefaultData()" class="inline-flex items-center gap-1.5 rounded-xl border border-slate-700/80 bg-slate-900/70 px-3 py-2 text-xs font-medium text-slate-300 transition hover:border-slate-500 hover:text-white active:scale-95" title="Restaurar os 100 concursos (500 sorteios)">
+          <span>↺</span> Restaurar Base
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Conteúdo Principal -->
+  <main class="mx-auto max-w-7xl space-y-6 px-4 py-6 sm:px-6">
+
+    <!-- 4 Cards de KPI -->
+    <section class="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
+      <div class="rounded-2xl border border-emerald-800/50 bg-[#091e17]/90 p-4 shadow-lg">
+        <p class="text-[11px] font-semibold uppercase tracking-wider text-emerald-400/80">Último Concurso</p>
+        <p class="mt-1 text-2xl font-extrabold text-white" id="statLastConcurso">#6117</p>
+        <p class="mt-0.5 text-xs text-emerald-300/70" id="statLastDate">11/11/2026 • 500 sorteios</p>
+      </div>
+      <div class="rounded-2xl border border-emerald-500/35 bg-[#0a2117]/90 p-4 shadow-lg">
+        <p class="text-[11px] font-semibold uppercase tracking-wider text-emerald-400">Já Saíram (Direto)</p>
+        <p class="mt-1 text-xl font-extrabold text-emerald-300 sm:text-2xl" id="statDrawnCount">387</p>
+        <p class="mt-0.5 text-xs text-emerald-200/70" id="statDrawnPct">38,7% das 1.000 centenas</p>
+      </div>
+      <div class="rounded-2xl border border-rose-500/35 bg-[#1b1114]/90 p-4 shadow-lg">
+        <p class="text-[11px] font-semibold uppercase tracking-wider text-rose-400">Ainda Não Saíram</p>
+        <p class="mt-1 text-xl font-extrabold text-rose-300 sm:text-2xl" id="statMissingCount">613</p>
+        <p class="mt-0.5 text-xs text-rose-200/70" id="statMissingDesc">Restam após filtros ativos</p>
+      </div>
+      <div class="rounded-2xl border border-cyan-500/35 bg-[#0a1c20]/90 p-4 shadow-lg">
+        <p class="text-[11px] font-semibold uppercase tracking-wider text-cyan-400">Desdobramento</p>
+        <p class="mt-1 text-xl font-extrabold text-cyan-200 sm:text-2xl" id="statPermCovered">907 / 1.000</p>
+        <p class="mt-0.5 text-xs text-cyan-200/70" id="statPermMissing">Faltam 93 c/ desdobr.</p>
+      </div>
+    </section>
+
+    <!-- Painel Lateral de Filtros + Abas -->
+    <section class="grid grid-cols-1 gap-6 lg:grid-cols-12">
+
+      <!-- Coluna Esquerda: Painel de Filtros -->
+      <div class="space-y-4 lg:col-span-4">
+        <div class="rounded-2xl border border-emerald-800/60 bg-[#081b14]/95 p-5 shadow-xl">
+          <div class="mb-4 flex items-center justify-between">
+            <div>
+              <h2 class="text-base font-bold text-white">Painel de Filtros</h2>
+              <p class="text-xs text-emerald-300/75">Controle instantâneo do canhoto 000–999</p>
+            </div>
+            <span id="activeFiltersBadge" class="rounded-full bg-cyan-500/20 px-2.5 py-1 text-xs font-bold text-cyan-200">3 Ativos</span>
+          </div>
+
+          <div class="space-y-3">
+            <!-- Janela de Sorteios -->
+            <div class="rounded-xl border border-emerald-700/50 bg-[#071913]/90 p-3.5">
+              <div class="flex items-center justify-between">
+                <span class="rounded-md bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-bold text-emerald-300">BASE</span>
+                <span class="text-[10px] font-semibold text-emerald-300/70" id="windowLabelInfo">100 concursos</span>
+              </div>
+              <h3 class="mt-1 text-xs font-bold text-white sm:text-sm">Janela de Sorteios</h3>
+              <select id="selectWindow" onchange="syncWindowFromSelect()" class="mt-2 w-full rounded-xl border border-emerald-700/70 bg-[#05120d] px-3 py-2 text-xs font-bold text-emerald-100 focus:border-emerald-400 focus:outline-none">
+                <option value="500" selected>Últimos 500 sorteios (100 concursos)</option>
+                <option value="400">Últimos 400 sorteios (80 concursos)</option>
+                <option value="300">Últimos 300 sorteios (60 concursos)</option>
+                <option value="250">Últimos 250 sorteios (50 concursos)</option>
+                <option value="200">Últimos 200 sorteios (40 concursos)</option>
+                <option value="100">Últimos 100 sorteios (20 concursos)</option>
+                <option value="50">Últimos 50 sorteios (10 concursos)</option>
+                <option value="CUSTOM">Quantidade exata (1 a 500)</option>
+              </select>
+              <div class="mt-2.5 flex items-center gap-2">
+                <input type="range" id="rangeDraws" min="1" max="500" value="500" oninput="syncWindowFromCustom(this.value)" class="h-2 flex-1 cursor-pointer accent-emerald-400">
+                <input type="number" id="inputDrawsCount" min="1" max="500" value="500" onchange="syncWindowFromCustom(this.value)" class="w-20 rounded-lg border border-emerald-700/70 bg-[#05120d] px-2 py-1 text-right text-xs font-extrabold text-emerald-200 focus:border-emerald-400 focus:outline-none" title="Quantidade de sorteios (1 a 500)">
+              </div>
+              <div class="mt-1.5 flex flex-wrap gap-1">
+                <button type="button" onclick="setQuickDraws(50)" class="rounded bg-emerald-900/60 px-2 py-0.5 text-[10px] font-semibold text-emerald-200 hover:bg-emerald-800">50</button>
+                <button type="button" onclick="setQuickDraws(100)" class="rounded bg-emerald-900/60 px-2 py-0.5 text-[10px] font-semibold text-emerald-200 hover:bg-emerald-800">100</button>
+                <button type="button" onclick="setQuickDraws(200)" class="rounded bg-emerald-900/60 px-2 py-0.5 text-[10px] font-semibold text-emerald-200 hover:bg-emerald-800">200</button>
+                <button type="button" onclick="setQuickDraws(300)" class="rounded bg-emerald-900/60 px-2 py-0.5 text-[10px] font-semibold text-emerald-200 hover:bg-emerald-800">300</button>
+                <button type="button" onclick="setQuickDraws(400)" class="rounded bg-emerald-900/60 px-2 py-0.5 text-[10px] font-semibold text-emerald-200 hover:bg-emerald-800">400</button>
+                <button type="button" onclick="setQuickDraws(500)" class="rounded bg-emerald-900/60 px-2 py-0.5 text-[10px] font-semibold text-emerald-200 hover:bg-emerald-800">500</button>
+              </div>
+            </div>
+
+            <!-- OPÇÃO 1: Bases Mínimas p/ Fechar -->
+            <div class="rounded-xl border border-amber-400/55 bg-[#221909]/85 p-3.5 transition hover:border-amber-300/80">
+              <div class="flex items-start justify-between gap-3">
+                <div class="w-full">
+                  <div class="flex items-center gap-2">
+                    <span class="rounded-md bg-amber-400/25 px-1.5 py-0.5 text-[10px] font-bold text-amber-200">OPÇÃO 1</span>
+                    <h3 class="text-xs font-bold text-white sm:text-sm">Bases Mínimas p/ Fechar</h3>
+                  </div>
+                  <p class="mt-1 text-xs leading-relaxed text-amber-100/80">Destaca apenas 1 centena-base por grupo de permutação faltante (ex.: <strong id="option1Preview">089, 169, 349, 379, 458, 689</strong>).</p>
+                </div>
+                <label class="relative inline-flex cursor-pointer items-center shrink-0">
+                  <input type="checkbox" id="toggleOption1Bases" onchange="runScanner()" class="peer sr-only">
+                  <div class="h-6 w-11 rounded-full bg-slate-700 after:absolute after:left-[2px] after:top-[2px] after:h-5 after:w-5 after:rounded-full after:bg-white after:transition-all peer-checked:bg-amber-400 peer-checked:after:translate-x-full"></div>
+                </label>
+              </div>
+            </div>
+
+            <!-- Filtro 1: Apenas Não Sorteadas -->
+            <div class="rounded-xl border border-rose-500/50 bg-[#210f16]/85 p-3.5 transition hover:border-rose-400/75">
+              <div class="flex items-start justify-between gap-3">
+                <div>
+                  <div class="flex items-center gap-2">
+                    <span class="rounded-md bg-rose-500/25 px-1.5 py-0.5 text-[10px] font-bold text-rose-300">FILTRO 1</span>
+                    <h3 class="text-xs font-bold text-white sm:text-sm">Apenas Não Sorteadas</h3>
+                  </div>
+                  <p class="mt-1 text-xs leading-relaxed text-emerald-200/80">Destaca no canhoto e na lista apenas as centenas que ainda não saíram.</p>
+                </div>
+                <label class="relative inline-flex cursor-pointer items-center shrink-0">
+                  <input type="checkbox" id="toggleOnlyMissing" checked onchange="runScanner()" class="peer sr-only">
+                  <div class="h-6 w-11 rounded-full bg-slate-700 after:absolute after:left-[2px] after:top-[2px] after:h-5 after:w-5 after:rounded-full after:bg-white after:transition-all peer-checked:bg-rose-500 peer-checked:after:translate-x-full"></div>
+                </label>
+              </div>
+            </div>
+
+            <!-- Filtro 2: Eliminar Dígitos Repetidos -->
+            <div class="rounded-xl border border-amber-500/45 bg-[#171e12]/85 p-3.5 transition hover:border-amber-400/70">
+              <div class="flex items-start justify-between gap-3">
+                <div>
+                  <div class="flex items-center gap-2">
+                    <span class="rounded-md bg-amber-500/25 px-1.5 py-0.5 text-[10px] font-bold text-amber-300">FILTRO 2</span>
+                    <h3 class="text-xs font-bold text-white sm:text-sm">Eliminar Dígitos Repetidos</h3>
+                  </div>
+                  <p class="mt-1 text-xs leading-relaxed text-emerald-200/80">Remove centenas com repetição (ex.: <strong>055, 441, 399, 888, 001</strong>).</p>
+                </div>
+                <label class="relative inline-flex cursor-pointer items-center shrink-0">
+                  <input type="checkbox" id="toggleNoRepeat" checked onchange="runScanner()" class="peer sr-only">
+                  <div class="h-6 w-11 rounded-full bg-slate-700 after:absolute after:left-[2px] after:top-[2px] after:h-5 after:w-5 after:rounded-full after:bg-white after:transition-all peer-checked:bg-amber-400 peer-checked:after:translate-x-full"></div>
+                </label>
+              </div>
+            </div>
+
+            <!-- Filtro 3: Desdobramento por Prêmio -->
+            <div class="rounded-xl border border-cyan-500/50 bg-[#0b1f26]/85 p-3.5 transition hover:border-cyan-400/75">
+              <div class="flex items-start justify-between gap-3">
+                <div class="w-full">
+                  <div class="flex items-center gap-2">
+                    <span class="rounded-md bg-cyan-500/25 px-1.5 py-0.5 text-[10px] font-bold text-cyan-300">FILTRO 3</span>
+                    <h3 class="text-xs font-bold text-white sm:text-sm">Aplicar Desdobramento</h3>
+                  </div>
+                  <p class="mt-1 text-xs leading-relaxed text-emerald-200/80">Marca como coberta qualquer permutação (ex.: <strong>123 → 132, 321, 231, 213, 312</strong>).</p>
+                  <div class="mt-2">
+                    <label for="selectPremio" class="mb-1 block text-[10px] font-bold uppercase tracking-wider text-cyan-300">Filtrar por Prêmio</label>
+                    <select id="selectPremio" onchange="runScanner()" class="w-full rounded-xl border border-cyan-500/40 bg-[#05120d] px-2.5 py-1.5 text-xs font-semibold text-cyan-100 focus:border-cyan-400 focus:outline-none">
+                      <option value="ALL" selected>Todos os Prêmios (1º ao 5º)</option>
+                      <option value="1">Apenas 1º Prêmio</option>
+                      <option value="2">Apenas 2º Prêmio</option>
+                      <option value="3">Apenas 3º Prêmio</option>
+                      <option value="4">Apenas 4º Prêmio</option>
+                      <option value="5">Apenas 5º Prêmio</option>
+                    </select>
+                  </div>
+                </div>
+                <label class="relative inline-flex cursor-pointer items-center shrink-0">
+                  <input type="checkbox" id="toggleDesdobramento" checked onchange="runScanner()" class="peer sr-only">
+                  <div class="h-6 w-11 rounded-full bg-slate-700 after:absolute after:left-[2px] after:top-[2px] after:h-5 after:w-5 after:rounded-full after:bg-white after:transition-all peer-checked:bg-cyan-400 peer-checked:after:translate-x-full"></div>
+                </label>
+              </div>
+            </div>
+
+            <!-- Busca rápida -->
+            <div class="rounded-xl border border-purple-500/45 bg-[#1a1026]/80 p-3.5">
+              <div class="flex items-center justify-between">
+                <span class="rounded-md bg-purple-500/25 px-1.5 py-0.5 text-[10px] font-bold text-purple-200">BUSCA</span>
+              </div>
+              <input type="text" id="searchInput" oninput="renderCanhotoAndTable()" placeholder="Buscar centena (ex: 089) ou bicho (ex: Veado)..." class="mt-2 w-full rounded-xl border border-purple-500/40 bg-[#070b14] px-3 py-2 text-xs text-white placeholder-purple-300/50 focus:border-purple-400 focus:outline-none">
+            </div>
+          </div>
+
+          <!-- Resumo por Prêmio -->
+          <div class="mt-4 rounded-xl border border-emerald-900/70 bg-[#05120d]/90 p-3.5">
+            <h3 class="text-[11px] font-bold uppercase tracking-wider text-cyan-300">Cobertura c/ Desdobramento por Prêmio</h3>
+            <div id="premioStatsList" class="mt-2.5 space-y-1.5 text-xs"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Coluna Direita: Abas -->
+      <div class="space-y-5 lg:col-span-8">
+
+        <div class="rounded-2xl border border-emerald-800/60 bg-[#081b14]/95 p-5 shadow-xl">
+          <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+            <div class="inline-flex flex-wrap gap-1.5 rounded-2xl border border-emerald-800/70 bg-[#04100b]/90 p-1">
+              <button type="button" id="tabBtnCanhoto" onclick="switchTab('canhoto')" class="rounded-xl bg-gradient-to-r from-emerald-500 to-teal-400 px-3.5 py-2 text-xs font-extrabold text-slate-950 shadow-sm transition">
+                🎟️ Canhoto 000–999
+              </button>
+              <button type="button" id="tabBtnLista" onclick="switchTab('lista')" class="rounded-xl px-3.5 py-2 text-xs font-bold text-emerald-200 transition hover:bg-emerald-900/40">
+                📋 Lista Filtrada <span id="tabListaCount" class="ml-1 rounded-full bg-emerald-500/25 px-1.5 py-0.5 text-[10px]">0</span>
+              </button>
+              <button type="button" id="tabBtnSelecionados" onclick="switchTab('selecionados')" class="rounded-xl px-3.5 py-2 text-xs font-bold text-amber-200 transition hover:bg-amber-900/30">
+                ⭐ Selecionados (Busca) <span id="tabSelecionadosCount" class="ml-1 rounded-full bg-amber-400/25 px-1.5 py-0.5 text-[10px]">0</span>
+              </button>
+              <button type="button" id="tabBtnSorteios" onclick="switchTab('sorteios')" class="rounded-xl px-3.5 py-2 text-xs font-bold text-emerald-200 transition hover:bg-emerald-900/40">
+                🕒 Últimos Concursos
+              </button>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2 text-[11px] font-semibold">
+              <span class="inline-flex items-center gap-1 rounded-lg border border-amber-300/60 bg-amber-400/20 px-2 py-1 text-amber-100">
+                <span class="h-2 w-2 rounded-full bg-amber-300"></span> Base Op. 1
+              </span>
+              <span class="inline-flex items-center gap-1 rounded-lg border border-emerald-500/40 bg-emerald-500/15 px-2 py-1 text-emerald-200">
+                <span class="h-2 w-2 rounded-full bg-emerald-400"></span> Saiu
+              </span>
+              <span class="inline-flex items-center gap-1 rounded-lg border border-cyan-400/50 bg-cyan-500/20 px-2 py-1 text-cyan-200">
+                <span class="h-2 w-2 rounded-full bg-cyan-400"></span> Desdobr.
+              </span>
+              <span class="inline-flex items-center gap-1 rounded-lg border border-rose-500/45 bg-rose-500/20 px-2 py-1 text-rose-200">
+                <span class="h-2 w-2 rounded-full bg-rose-500"></span> Falta
+              </span>
+            </div>
+          </div>
+
+          <!-- PANE 1: Canhoto 000 a 999 -->
+          <div id="paneCanhoto">
+            <div class="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs text-emerald-300/80">
+              <span id="canhotoSubtitle">Exibindo grade completa de 000 a 999 (100 faixas × 10 finais)</span>
+              <span id="canhotoMatchCount" class="font-bold text-cyan-300"></span>
+            </div>
+            <div class="max-h-[620px] overflow-auto rounded-xl border border-emerald-900/70 bg-[#05120d]/90 p-2">
+              <div class="grid min-w-[540px] grid-cols-10 gap-1" id="canhotoGrid"></div>
+            </div>
+          </div>
+
+          <!-- PANE 2: Lista Filtrada -->
+          <div id="paneLista" class="hidden">
+            <div class="mb-3 flex items-center justify-between">
+              <p class="text-xs text-emerald-300/80" id="listaSubtitle">Centenas que atendem aos filtros selecionados:</p>
+              <button type="button" onclick="copyFilteredList()" class="rounded-lg border border-emerald-600/50 bg-emerald-950/80 px-3 py-1 text-xs font-semibold text-emerald-200 hover:bg-emerald-900">
+                📋 Copiar Números
+              </button>
+            </div>
+            <div class="max-h-[580px] overflow-auto rounded-xl border border-emerald-900/70">
+              <table class="w-full border-collapse text-left text-xs">
+                <thead class="sticky top-0 bg-[#0a231a] text-[11px] uppercase tracking-wider text-emerald-300">
+                  <tr>
+                    <th class="px-3 py-2.5">Centena</th>
+                    <th class="px-3 py-2.5">Dezena</th>
+                    <th class="px-3 py-2.5">Grupo / Bicho</th>
+                    <th class="px-3 py-2.5">Tipo</th>
+                    <th class="px-3 py-2.5">Saídas</th>
+                    <th class="px-3 py-2.5">Status</th>
+                  </tr>
+                </thead>
+                <tbody id="listaTableBody" class="divide-y divide-emerald-900/45 bg-[#061510]"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- PANE 3: Selecionados (Salvos & Conferência Posterior) -->
+          <div id="paneSelecionados" class="hidden space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-400/35 bg-[#1a160a]/85 px-3.5 py-3">
+              <div>
+                <p class="text-xs font-extrabold text-amber-200" id="selecionadosResumo">0 centena(s) salva(s) nos escolhidos</p>
+                <p class="text-[11px] text-emerald-200/75" id="selecionadosFiltrosDesc">Persistência automática no navegador (localStorage)</p>
+              </div>
+              <div class="flex flex-wrap items-center gap-2">
+                <button type="button" onclick="saveCurrentFilteredToPicks()" class="rounded-lg border border-amber-400/60 bg-amber-400/20 px-3 py-1.5 text-xs font-bold text-amber-100 hover:bg-amber-400/30">
+                  💾 Salvar Filtro Atual
+                </button>
+                <button type="button" onclick="copySelectedCompact()" class="rounded-lg border border-emerald-500/50 bg-emerald-500/15 px-3 py-1.5 text-xs font-bold text-emerald-200 hover:bg-emerald-500/25">
+                  📋 Copiar
+                </button>
+                <button type="button" onclick="exportSavedPicksCSV()" class="rounded-lg border border-cyan-500/50 bg-cyan-500/15 px-3 py-1.5 text-xs font-bold text-cyan-200 hover:bg-cyan-500/25">
+                  📥 CSV
+                </button>
+                <button type="button" onclick="clearSavedPicks()" class="rounded-lg border border-rose-500/50 bg-rose-500/15 px-3 py-1.5 text-xs font-bold text-rose-200 hover:bg-rose-500/25">
+                  🗑️ Limpar Salvos
+                </button>
+              </div>
+            </div>
+
+            <!-- Adicionar / Substituir Manualmente -->
+            <div class="rounded-xl border border-emerald-800/60 bg-[#05130e]/90 p-3.5">
+              <div class="flex flex-col gap-2 sm:flex-row sm:items-center">
+                <input type="text" id="manualPicksInput" placeholder="Adicionar/substituir centenas (ex: 089, 169, 349 379 458 689)..." class="flex-1 rounded-xl border border-emerald-700/70 bg-[#04100b] px-3 py-2 text-xs font-bold text-white placeholder-emerald-400/40 focus:border-amber-400 focus:outline-none">
+                <div class="flex gap-2">
+                  <button type="button" onclick="addManualPicks(false)" class="rounded-xl bg-emerald-500 px-3.5 py-2 text-xs font-extrabold text-slate-950 hover:bg-emerald-400">+ Adicionar</button>
+                  <button type="button" onclick="replaceManualPicks()" class="rounded-xl border border-amber-400/50 bg-amber-400/15 px-3.5 py-2 text-xs font-bold text-amber-200 hover:bg-amber-400/25">Substituir</button>
+                </div>
+              </div>
+              <div id="selecionadosChips" class="mt-3 flex max-h-36 flex-wrap gap-1.5 overflow-auto"></div>
+            </div>
+
+            <!-- Conferência Posterior de Resultados -->
+            <div class="rounded-2xl border border-cyan-500/40 bg-[#071920]/90 p-4 shadow-lg">
+              <div class="flex flex-wrap items-center justify-between gap-2 border-b border-cyan-800/50 pb-3">
+                <div>
+                  <h3 class="text-sm font-extrabold text-cyan-200">🔎 Conferência de Resultados Posteriores</h3>
+                  <p class="text-[11px] text-cyan-100/75">Verifica acertos diretos (centena exata) e por desdobramento (permutação) após o concurso de corte.</p>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                  <label class="text-[11px] font-semibold text-cyan-200">A partir do concurso:</label>
+                  <input type="number" id="confFromConcurso" onchange="renderPosteriorConference()" class="w-24 rounded-lg border border-cyan-600/60 bg-[#041016] px-2.5 py-1 text-xs font-extrabold text-white focus:border-cyan-300 focus:outline-none">
+                  <select id="confMode" onchange="renderPosteriorConference()" class="rounded-lg border border-cyan-600/60 bg-[#041016] px-2.5 py-1 text-xs font-bold text-cyan-100 focus:border-cyan-300 focus:outline-none">
+                    <option value="ALL" selected>Direto + Desdobramento</option>
+                    <option value="DIRECT">Apenas Direto (Exato)</option>
+                    <option value="PERM">Apenas Desdobramento</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center">
+                <input type="text" id="confExtraDrawsInput" placeholder="Opcional: colar concursos/milhares extras para conferir (ex: #6118: 1089 4169 2349 8379 5458)..." class="flex-1 rounded-xl border border-cyan-700/60 bg-[#041016] px-3 py-2 text-xs text-white placeholder-cyan-300/40 focus:border-cyan-400 focus:outline-none">
+                <button type="button" onclick="addExtraConferenceDraw()" class="rounded-xl border border-cyan-400/60 bg-cyan-400/20 px-3.5 py-2 text-xs font-bold text-cyan-100 hover:bg-cyan-400/30">
+                  + Conferir Resultado
+                </button>
+              </div>
+
+              <div class="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+                <div class="rounded-xl border border-cyan-700/40 bg-[#051218] p-3">
+                  <p class="text-[10px] font-bold uppercase text-cyan-300/80">Concursos Conferidos</p>
+                  <p class="mt-0.5 text-lg font-extrabold text-white" id="confTotalConcursos">0</p>
+                </div>
+                <div class="rounded-xl border border-emerald-500/40 bg-[#071c15] p-3">
+                  <p class="text-[10px] font-bold uppercase text-emerald-300/80">Acertos Diretos</p>
+                  <p class="mt-0.5 text-lg font-extrabold text-emerald-300" id="confDirectHits">0</p>
+                </div>
+                <div class="rounded-xl border border-amber-400/40 bg-[#1e1809] p-3">
+                  <p class="text-[10px] font-bold uppercase text-amber-300/80">Acertos Desdobr.</p>
+                  <p class="mt-0.5 text-lg font-extrabold text-amber-300" id="confPermHits">0</p>
+                </div>
+                <div class="rounded-xl border border-purple-400/40 bg-[#170e24] p-3">
+                  <p class="text-[10px] font-bold uppercase text-purple-300/80">Bases Batidas</p>
+                  <p class="mt-0.5 text-lg font-extrabold text-purple-200" id="confBasesHit">0 / 0</p>
+                </div>
+              </div>
+
+              <div class="mt-3 max-h-[340px] overflow-auto rounded-xl border border-cyan-900/70">
+                <table class="w-full border-collapse text-left text-xs">
+                  <thead class="sticky top-0 bg-[#09242e] text-[11px] uppercase tracking-wider text-cyan-200">
+                    <tr>
+                      <th class="px-3 py-2.5">Concurso</th>
+                      <th class="px-3 py-2.5">Data</th>
+                      <th class="px-3 py-2.5">Prêmio</th>
+                      <th class="px-3 py-2.5">Milhar / Centena</th>
+                      <th class="px-3 py-2.5">Tipo de Acerto</th>
+                      <th class="px-3 py-2.5">Base Salva</th>
+                    </tr>
+                  </thead>
+                  <tbody id="confTableBody" class="divide-y divide-cyan-900/45 bg-[#051218]"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <!-- PANE 4: Últimos Concursos -->
+          <div id="paneSorteios" class="hidden">
+            <div class="max-h-[580px] overflow-auto rounded-xl border border-emerald-900/70">
+              <table class="w-full border-collapse text-left text-xs">
+                <thead class="sticky top-0 bg-[#0a231a] text-[11px] uppercase tracking-wider text-emerald-300">
+                  <tr>
+                    <th class="px-3 py-2.5">Concurso</th>
+                    <th class="px-3 py-2.5">Data</th>
+                    <th class="px-3 py-2.5">1º Prêmio</th>
+                    <th class="px-3 py-2.5">2º Prêmio</th>
+                    <th class="px-3 py-2.5">3º Prêmio</th>
+                    <th class="px-3 py-2.5">4º Prêmio</th>
+                    <th class="px-3 py-2.5">5º Prêmio</th>
+                  </tr>
+                </thead>
+                <tbody id="sorteiosTableBody" class="divide-y divide-emerald-900/45 bg-[#061510]"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+  </main>
+
+  <!-- Modal: Adicionar Concurso ou Importar CSV/XLSX -->
+  <div id="modalAddDraw" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
+    <div class="w-full max-w-lg rounded-2xl border border-emerald-700/70 bg-[#081d15] p-6 shadow-2xl">
+      <div class="flex items-center justify-between border-b border-emerald-800/60 pb-3">
+        <h3 class="text-lg font-extrabold text-white">Atualizar Base Loteria Federal</h3>
+        <button type="button" onclick="closeModal('modalAddDraw')" class="rounded-lg p-1 text-slate-400 hover:bg-slate-800 hover:text-white">✕</button>
+      </div>
+
+      <div class="mt-4 flex gap-2 rounded-xl bg-[#04100b] p-1">
+        <button type="button" id="tabManualBtn" onclick="switchModalTab('manual')" class="flex-1 rounded-lg bg-emerald-500 py-1.5 text-xs font-bold text-slate-950 transition">Cadastrar Concurso</button>
+        <button type="button" id="tabFileBtn" onclick="switchModalTab('file')" class="flex-1 rounded-lg py-1.5 text-xs font-bold text-emerald-200 transition hover:bg-emerald-900/40">Importar CSV / XLSX</button>
+      </div>
+
+      <form id="manualDrawForm" onsubmit="handleAddManualDraw(event)" class="mt-4 space-y-4">
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="mb-1 block text-xs font-semibold text-emerald-300">Nº do Concurso</label>
+            <input type="number" id="inputConcurso" required class="w-full rounded-xl border border-emerald-700/70 bg-[#05120d] px-3 py-2 text-sm font-bold text-white focus:border-emerald-400 focus:outline-none">
+          </div>
+          <div>
+            <label class="mb-1 block text-xs font-semibold text-emerald-300">Data</label>
+            <input type="text" id="inputData" placeholder="DD/MM/AAAA" required class="w-full rounded-xl border border-emerald-700/70 bg-[#05120d] px-3 py-2 text-sm text-white focus:border-emerald-400 focus:outline-none">
+          </div>
+        </div>
+        <div>
+          <label class="mb-1 block text-xs font-semibold text-emerald-300">5 Milhares (1º ao 5º Prêmio, separados por espaço ou vírgula)</label>
+          <input type="text" id="inputMilhares" placeholder="Ex: 5349 8031 6492 5151 1416" required class="w-full rounded-xl border border-emerald-700/70 bg-[#05120d] px-3 py-2 text-sm font-bold text-white focus:border-emerald-400 focus:outline-none">
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeModal('modalAddDraw')" class="rounded-xl border border-slate-700 px-4 py-2 text-xs font-semibold text-slate-300 hover:bg-slate-800">Cancelar</button>
+          <button type="submit" class="rounded-xl bg-emerald-500 px-5 py-2 text-xs font-extrabold text-slate-950 hover:bg-emerald-400">Salvar e Recalcular</button>
+        </div>
+      </form>
+
+      <div id="fileUploadPane" class="mt-4 hidden space-y-4">
+        <div class="rounded-xl border-2 border-dashed border-emerald-700/70 bg-[#05130e] p-6 text-center">
+          <p class="text-sm font-bold text-white">Selecione o arquivo loteria-federal-grupos.csv (ou .xlsx)</p>
+          <p class="mt-1 text-xs text-emerald-300/75">Colunas esperadas: concurso, data, premio, milhar.</p>
+          <input type="file" id="fileInput" accept=".csv,.xlsx,.xls" onchange="handleFileUpload(event)" class="mt-4 block w-full text-xs text-emerald-200 file:mr-4 file:rounded-xl file:border-0 file:bg-emerald-500 file:px-4 file:py-2 file:text-xs file:font-bold file:text-slate-950 hover:file:bg-emerald-400">
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Base padrão: 100 concursos (500 sorteios, 6018 a 6117)
+    const DEFAULT_DRAWS = [
+      {"c":6018,"d":"14/11/2025","m":[319,770,609,9562,7761]},{"c":6019,"d":"19/11/2025","m":[2441,9426,2524,8384,2797]},
+      {"c":6020,"d":"22/11/2025","m":[4492,4083,1848,1932,4831]},{"c":6021,"d":"26/11/2025","m":[6064,2250,8939,7773,7807]},
+      {"c":6022,"d":"29/11/2025","m":[6553,201,3994,3197,9007]},{"c":6023,"d":"03/12/2025","m":[4165,6204,9295,3343,2873]},
+      {"c":6024,"d":"06/12/2025","m":[7348,1763,2820,5456,3267]},{"c":6025,"d":"10/12/2025","m":[4385,4181,2602,5231,4375]},
+      {"c":6026,"d":"13/12/2025","m":[3803,2146,6467,4193,8308]},{"c":6027,"d":"17/12/2025","m":[9015,5794,550,9017,3549]},
+      {"c":6028,"d":"20/12/2025","m":[6372,2560,1787,4690,5593]},{"c":6029,"d":"27/12/2025","m":[5022,7260,2390,3987,3311]},
+      {"c":6030,"d":"03/01/2026","m":[2321,5343,2645,5132,9557]},{"c":6031,"d":"07/01/2026","m":[160,9030,6366,7580,1044]},
+      {"c":6032,"d":"10/01/2026","m":[3009,6491,2364,6003,5251]},{"c":6033,"d":"14/01/2026","m":[7027,9634,6247,3720,4084]},
+      {"c":6034,"d":"17/01/2026","m":[4590,3914,8568,4992,2284]},{"c":6035,"d":"21/01/2026","m":[1350,7114,4608,9209,2964]},
+      {"c":6036,"d":"24/01/2026","m":[3059,4760,5308,5080,5617]},{"c":6037,"d":"28/01/2026","m":[9593,3636,1969,9318,2880]},
+      {"c":6038,"d":"31/01/2026","m":[5319,500,8580,2984,8393]},{"c":6039,"d":"04/02/2026","m":[4287,2044,5561,4868,1]},
+      {"c":6040,"d":"07/02/2026","m":[1627,3789,5297,6903,5116]},{"c":6041,"d":"11/02/2026","m":[7337,1527,6222,9440,4328]},
+      {"c":6042,"d":"14/02/2026","m":[4095,9658,2233,8353,5659]},{"c":6043,"d":"21/02/2026","m":[4522,4731,5941,9388,9046]},
+      {"c":6044,"d":"25/02/2026","m":[6501,5700,2804,8760,920]},{"c":6045,"d":"28/02/2026","m":[3198,151,1839,6287,5205]},
+      {"c":6046,"d":"04/03/2026","m":[2925,1720,546,8317,635]},{"c":6047,"d":"07/03/2026","m":[8317,2029,5104,790,7605]},
+      {"c":6048,"d":"11/03/2026","m":[7688,4077,7257,1558,8912]},{"c":6049,"d":"14/03/2026","m":[3683,8593,7392,3646,4587]},
+      {"c":6050,"d":"18/03/2026","m":[4456,1104,5409,5617,5569]},{"c":6051,"d":"21/03/2026","m":[6449,4784,4466,8616,4525]},
+      {"c":6052,"d":"25/03/2026","m":[6622,9027,6369,1000,2209]},{"c":6053,"d":"28/03/2026","m":[5352,5576,2324,1593,6384]},
+      {"c":6054,"d":"04/04/2026","m":[9022,6911,4560,4218,5835]},{"c":6055,"d":"08/04/2026","m":[7282,6909,1879,6377,1057]},
+      {"c":6056,"d":"11/04/2026","m":[7001,9390,5697,5444,2892]},{"c":6057,"d":"15/04/2026","m":[225,9734,6850,3657,7842]},
+      {"c":6058,"d":"18/04/2026","m":[3358,5591,3637,4109,1732]},{"c":6059,"d":"22/04/2026","m":[2917,4991,4486,116,9820]},
+      {"c":6060,"d":"25/04/2026","m":[6036,2087,7247,3561,656]},{"c":6061,"d":"29/04/2026","m":[5393,1802,1726,3442,64]},
+      {"c":6062,"d":"02/05/2026","m":[8545,444,1509,9388,5062]},{"c":6063,"d":"06/05/2026","m":[9318,2302,5860,7307,8505]},
+      {"c":6064,"d":"09/05/2026","m":[5590,3857,3893,482,6807]},{"c":6065,"d":"13/05/2026","m":[2995,2729,6575,1972,3953]},
+      {"c":6066,"d":"16/05/2026","m":[8667,2817,2110,7946,3451]},{"c":6067,"d":"20/05/2026","m":[3207,9895,3613,6910,8204]},
+      {"c":6068,"d":"23/05/2026","m":[6600,5936,1498,6654,7011]},{"c":6069,"d":"27/05/2026","m":[4090,524,2862,2454,4008]},
+      {"c":6070,"d":"30/05/2026","m":[7254,1725,5914,5255,57]},{"c":6071,"d":"03/06/2026","m":[9140,7814,2380,8664,5144]},
+      {"c":6072,"d":"06/06/2026","m":[2573,6376,5867,1865,8828]},{"c":6073,"d":"10/06/2026","m":[4807,2218,7702,4099,8362]},
+      {"c":6074,"d":"14/06/2026","m":[958,7191,3027,4065,7139]},{"c":6075,"d":"17/06/2026","m":[3952,8694,8478,1597,4457]},
+      {"c":6076,"d":"20/06/2026","m":[673,4810,2832,2925,3988]},{"c":6077,"d":"25/06/2026","m":[4291,6208,6381,7897,3341]},
+      {"c":6078,"d":"27/06/2026","m":[6440,3888,7818,467,5020]},{"c":6079,"d":"01/07/2026","m":[9107,4974,9288,7930,9119]},
+      {"c":6080,"d":"04/07/2026","m":[246,204,9651,4518,3772]},{"c":6081,"d":"08/07/2026","m":[2268,1715,7479,5748,1976]},
+      {"c":6082,"d":"11/07/2026","m":[5866,7039,3608,3472,4652]},{"c":6083,"d":"15/07/2026","m":[9184,3600,9773,4824,8016]},
+      {"c":6084,"d":"19/07/2026","m":[7667,9675,3914,1743,6446]},{"c":6085,"d":"22/07/2026","m":[7889,8861,7640,4135,201]},
+      {"c":6086,"d":"26/07/2026","m":[8522,8455,5533,1290,3408]},{"c":6087,"d":"29/07/2026","m":[4621,1500,2794,2546,8807]},
+      {"c":6088,"d":"02/08/2026","m":[3770,4465,3867,3192,6301]},{"c":6089,"d":"05/08/2026","m":[6952,8922,9298,6805,2721]},
+      {"c":6090,"d":"09/08/2026","m":[6821,7694,7531,30,3074]},{"c":6091,"d":"12/08/2026","m":[6997,4852,91,2438,9210]},
+      {"c":6092,"d":"16/08/2026","m":[2745,9744,3467,4337,4461]},{"c":6093,"d":"19/08/2026","m":[574,9932,4112,6366,8482]},
+      {"c":6094,"d":"23/08/2026","m":[3000,9559,2213,1203,7095]},{"c":6095,"d":"26/08/2026","m":[4574,4929,9657,781,3798]},
+      {"c":6096,"d":"30/08/2026","m":[8932,9314,7181,373,7859]},{"c":6097,"d":"02/09/2026","m":[921,4230,1189,2173,7347]},
+      {"c":6098,"d":"06/09/2026","m":[8337,5904,7642,5308,8572]},{"c":6099,"d":"09/09/2026","m":[4423,3481,7422,7068,7566]},
+      {"c":6100,"d":"13/09/2026","m":[28,3895,5292,9375,5594]},{"c":6101,"d":"16/09/2026","m":[7125,3456,1411,9144,6469]},
+      {"c":6102,"d":"20/09/2026","m":[3520,1643,8941,4502,911]},{"c":6103,"d":"23/09/2026","m":[292,3081,5578,2304,5837]},
+      {"c":6104,"d":"27/09/2026","m":[9074,3557,563,449,7802]},{"c":6105,"d":"30/09/2026","m":[1092,3453,3271,8708,6303]},
+      {"c":6106,"d":"03/10/2026","m":[7469,1210,7767,1317,9412]},{"c":6107,"d":"07/10/2026","m":[2050,2560,3643,4384,3648]},
+      {"c":6108,"d":"11/10/2026","m":[9795,5844,8905,2440,1501]},{"c":6109,"d":"14/10/2026","m":[7637,5621,8748,5165,5592]},
+      {"c":6110,"d":"18/10/2026","m":[6831,1652,252,8093,9231]},{"c":6111,"d":"21/10/2026","m":[8003,3062,4756,4114,5674]},
+      {"c":6112,"d":"24/10/2026","m":[4383,7006,5140,4147,9305]},{"c":6113,"d":"28/10/2026","m":[3296,1832,4774,827,6316]},
+      {"c":6114,"d":"01/11/2026","m":[6338,1871,4389,2267,22]},{"c":6115,"d":"04/11/2026","m":[2588,8206,8624,3078,763]},{"c":6116,"d":"08/11/2026","m":[8911,5444,4785,4803,6716]},{"c":6117,"d":"11/11/2026","m":[7376,2229,1114,9504,6594]}
+    ];
+
+    const BICHOS = {
+      1: "Avestruz", 2: "Águia", 3: "Burro", 4: "Borboleta", 5: "Cachorro",
+      6: "Cabra", 7: "Carneiro", 8: "Camelo", 9: "Cobra", 10: "Coelho",
+      11: "Cavalo", 12: "Elefante", 13: "Galo", 14: "Gato", 15: "Jacaré",
+      16: "Leão", 17: "Macaco", 18: "Porco", 19: "Pavão", 20: "Peru",
+      21: "Touro", 22: "Tigre", 23: "Urso", 24: "Veado", 25: "Vaca"
+    };
+
+    const STORAGE_KEY = "scanner_federal_centenas_500_v5";
+    const SAVED_PICKS_KEY = "scanner_federal_saved_picks_v5";
+    const EXTRA_CONF_KEY = SAVED_PICKS_KEY + "_extra_draws";
+
+    let drawsData = loadDraws();
+    let currentFilteredList = [];
+    let scannerResult = null;
+    let activeTab = "canhoto";
+    let savedPicks = loadSavedPicks();
+    let extraConferenceDraws = loadExtraConferenceDraws();
+    let hasInitializedPicks = false;
+
+    function pad3(n) { return String(n).padStart(3, '0'); }
+    function pad4(n) { return String(n).padStart(4, '0'); }
+    function getGrupo(dezStr) {
+      const d = parseInt(dezStr, 10);
+      return d === 0 ? 25 : Math.floor((d - 1) / 4) + 1;
+    }
+    function hasUniqueDigits(cStr) {
+      return new Set(cStr.split('')).size === 3;
+    }
+    function computeOption1Bases(missingList) {
+      const seenKey = new Set();
+      const bases = [];
+      missingList.forEach(item => {
+        const key = item.cent.split('').sort().join('');
+        if (!seenKey.has(key)) {
+          seenKey.add(key);
+          bases.push(item.cent);
+        }
+      });
+      return new Set(bases);
+    }
+    function getPermutations(cStr) {
+      const [a, b, c] = cStr.split('');
+      return Array.from(new Set([
+        a + b + c, a + c + b, b + a + c, b + c + a, c + a + b, c + b + a
+      ]));
+    }
+
+    function loadDraws() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        }
+      } catch (_) {}
+      return JSON.parse(JSON.stringify(DEFAULT_DRAWS));
+    }
+
+    function saveDraws(list) {
+      drawsData = list.sort((a, b) => a.c - b.c);
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(drawsData)); } catch (_) {}
+    }
+
+    function loadSavedPicks() {
+      try {
+        const raw = localStorage.getItem(SAVED_PICKS_KEY);
+        if (raw) {
+          const arr = JSON.parse(raw);
+          if (Array.isArray(arr)) {
+            return arr
+              .map(x => pad3(parseInt(x, 10)))
+              .filter((v, i, a) => /^\d{3}$/.test(v) && a.indexOf(v) === i);
+          }
+        }
+      } catch (_) {}
+      return [];
+    }
+
+    function savePicksToStorage(list) {
+      savedPicks = Array.from(
+        new Set(list.map(x => String(x).replace(/\D/g, '').padStart(3, '0').slice(-3)))
+      ).filter(x => /^\d{3}$/.test(x));
+      try { localStorage.setItem(SAVED_PICKS_KEY, JSON.stringify(savedPicks)); } catch (_) {}
+    }
+
+    function loadExtraConferenceDraws() {
+      try {
+        const raw = localStorage.getItem(EXTRA_CONF_KEY);
+        if (raw) {
+          const arr = JSON.parse(raw);
+          if (Array.isArray(arr)) return arr;
+        }
+      } catch (_) {}
+      return [];
+    }
+
+    function saveExtraConferenceDraws() {
+      try { localStorage.setItem(EXTRA_CONF_KEY, JSON.stringify(extraConferenceDraws)); } catch (_) {}
+    }
+
+    function showToast(msg, icon = "✅") {
+      const t = document.getElementById("toast");
+      document.getElementById("toastText").textContent = msg;
+      document.getElementById("toastIcon").textContent = icon;
+      t.classList.remove("hidden");
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => t.classList.add("hidden"), 3800);
+    }
+
+    function copyTextFallback(txt) {
+      const ta = document.createElement("textarea");
+      ta.value = txt;
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand("copy"); } catch (_) {}
+      document.body.removeChild(ta);
+    }
+
+    function runScanner() {
+      try {
+        const winVal = document.getElementById("selectWindow").value;
+        const onlyMissing = document.getElementById("toggleOnlyMissing").checked;
+        const noRepeat = document.getElementById("toggleNoRepeat").checked;
+        const useDesd = document.getElementById("toggleDesdobramento").checked;
+        const premioFilter = document.getElementById("selectPremio").value;
+
+        const maxAvailable = drawsData.reduce((acc, d) => acc + d.m.length, 0);
+        let requestedDraws = maxAvailable;
+        if (winVal === "CUSTOM") {
+          requestedDraws = Math.max(1, Math.min(maxAvailable, parseInt(document.getElementById("inputDrawsCount")?.value || maxAvailable, 10)));
+        } else if (winVal !== "ALL") {
+          requestedDraws = Math.max(1, Math.min(maxAvailable, parseInt(winVal, 10)));
+        }
+
+        document.getElementById("rangeDraws").max = maxAvailable;
+        document.getElementById("inputDrawsCount").max = maxAvailable;
+        document.getElementById("rangeDraws").value = requestedDraws;
+        document.getElementById("inputDrawsCount").value = requestedDraws;
+
+        const flatDraws = [];
+        drawsData.forEach(conc => {
+          conc.m.forEach((milhar, idx) => {
+            flatDraws.push({ c: conc.c, d: conc.d, p: idx + 1, m: milhar });
+          });
+        });
+        const slicedFlat = flatDraws.slice(-requestedDraws);
+        const concMap = new Map();
+        slicedFlat.forEach(item => {
+          if (!concMap.has(item.c)) concMap.set(item.c, { c: item.c, d: item.d, m: [] });
+          concMap.get(item.c).m.push(item.m);
+        });
+        const sliceConcursos = Array.from(concMap.values());
+
+        const totalSorteios = slicedFlat.length;
+        const firstC = sliceConcursos[0].c;
+        const lastD = sliceConcursos[sliceConcursos.length - 1];
+
+        const freqMap = new Array(1000).fill(0);
+        const directSet = new Set();
+        const permSet = new Set();
+        const permsByPremio = { 1: new Set(), 2: new Set(), 3: new Set(), 4: new Set(), 5: new Set() };
+        const directByPremio = { 1: new Set(), 2: new Set(), 3: new Set(), 4: new Set(), 5: new Set() };
+
+        slicedFlat.forEach(item => {
+          const p = item.p;
+          const cent = pad4(item.m).slice(-3);
+          const perms = getPermutations(cent);
+          if (p <= 5) {
+            directByPremio[p].add(cent);
+            perms.forEach(x => permsByPremio[p].add(x));
+          }
+          if (premioFilter === "ALL" || String(p) === premioFilter) {
+            freqMap[parseInt(cent, 10)]++;
+            directSet.add(cent);
+            perms.forEach(x => permSet.add(x));
+          }
+        });
+
+        scannerResult = {
+          sliceConcursos, totalSorteios, firstC, lastD,
+          freqMap, directSet, permSet, permsByPremio, directByPremio,
+          onlyMissing, noRepeat, useDesd, premioFilter
+        };
+
+        document.getElementById("storageCountBadge").textContent = `${maxAvailable.toLocaleString('pt-BR')} sorteios na base`;
+        document.getElementById("headerSubtitle").textContent = `Base Loteria Federal • Concursos ${firstC} a ${lastD.c} • ${totalSorteios.toLocaleString('pt-BR')} sorteios`;
+        document.getElementById("windowLabelInfo").textContent = `${sliceConcursos.length} concursos`;
+        document.getElementById("statLastConcurso").textContent = `#${lastD.c}`;
+        document.getElementById("statLastDate").textContent = `${lastD.d} • ${totalSorteios} sorteios`;
+        document.getElementById("statDrawnCount").textContent = directSet.size;
+        document.getElementById("statDrawnPct").textContent = `${(directSet.size / 10).toFixed(1).replace('.', ',')}% das 1.000 centenas`;
+        document.getElementById("statMissingCount").textContent = 1000 - directSet.size;
+        document.getElementById("statPermCovered").textContent = `${permSet.size} / 1.000`;
+        document.getElementById("statPermMissing").textContent = `Faltam ${1000 - permSet.size} c/ desdobr.`;
+
+        const opt1Checked = document.getElementById("toggleOption1Bases")?.checked || false;
+        const activeCount = [onlyMissing, noRepeat, useDesd, opt1Checked].filter(Boolean).length;
+        document.getElementById("activeFiltersBadge").textContent = `${activeCount} Ativo${activeCount === 1 ? '' : 's'}`;
+        document.getElementById("headerFiltersPill").textContent = `${activeCount} Filtro${activeCount === 1 ? '' : 's'} Ativo${activeCount === 1 ? '' : 's'}`;
+
+        const pStatsEl = document.getElementById("premioStatsList");
+        pStatsEl.innerHTML = "";
+        for (let p = 1; p <= 5; p++) {
+          const cDir = directByPremio[p].size;
+          const cDes = permsByPremio[p].size;
+          const pct = (cDes / 10).toFixed(1).replace('.', ',');
+          const row = document.createElement("div");
+          row.className = "flex items-center justify-between rounded-lg bg-[#081b14] px-2.5 py-1.5";
+          row.innerHTML = `
+            <span class="font-bold text-white">${p}º Prêmio</span>
+            <span class="text-emerald-300/80">${cDir} dir.</span>
+            <span class="font-bold text-cyan-300">${cDes} desd. (${pct}%)</span>
+          `;
+          pStatsEl.appendChild(row);
+        }
+
+        renderCanhotoAndTable();
+        renderSorteiosTable();
+      } catch (_) {
+        showToast("Erro ao recalcular o scanner.", "⚠️");
+      }
+    }
+
+    function renderCanhotoAndTable() {
+      if (!scannerResult) return;
+      const { freqMap, directSet, permSet, onlyMissing, noRepeat, useDesd } = scannerResult;
+      const query = document.getElementById("searchInput").value.trim().toLowerCase();
+
+      const grid = document.getElementById("canhotoGrid");
+      const tbody = document.getElementById("listaTableBody");
+      grid.innerHTML = "";
+      tbody.innerHTML = "";
+
+      const opt1Checked = document.getElementById("toggleOption1Bases")?.checked || false;
+      const candidates = [];
+      const metaList = [];
+
+      for (let i = 0; i < 1000; i++) {
+        const cent = pad3(i);
+        const dez = cent.slice(-2);
+        const grp = getGrupo(dez);
+        const bicho = BICHOS[grp];
+        const isDirect = directSet.has(cent);
+        const isPerm = permSet.has(cent);
+        const isCovered = useDesd ? isPerm : isDirect;
+        const isUnique = hasUniqueDigits(cent);
+        const freq = freqMap[i];
+
+        const matchesSearch = !query || cent.includes(query) || bicho.toLowerCase().includes(query);
+        const passesMissing = !onlyMissing || !isCovered;
+        const passesRepeat = !noRepeat || isUnique;
+        const matchesBaseFilters = matchesSearch && passesMissing && passesRepeat;
+
+        const item = { cent, dez, grp, bicho, isDirect, isPerm, isCovered, isUnique, freq, matchesBaseFilters };
+        metaList.push(item);
+        if (matchesBaseFilters) candidates.push(item);
+      }
+
+      const opt1BasesSet = computeOption1Bases(candidates);
+      const previewEl = document.getElementById("option1Preview");
+      if (previewEl) {
+        const arrBases = Array.from(opt1BasesSet);
+        previewEl.textContent = arrBases.length ? arrBases.join(", ") : "nenhuma";
+      }
+
+      const filtered = opt1Checked
+        ? candidates.filter(item => opt1BasesSet.has(item.cent))
+        : candidates;
+      const filteredSet = new Set(filtered.map(x => x.cent));
+
+      metaList.forEach(item => {
+        const { cent, bicho, grp, freq, isDirect, isPerm } = item;
+        const isHighlighted = filteredSet.has(cent);
+
+        const cell = document.createElement("div");
+        let cls = "border-emerald-500/40 bg-emerald-500/15 text-emerald-200";
+        if (opt1Checked && isHighlighted) {
+          cls = "border-amber-300 bg-amber-400/30 text-amber-100 font-extrabold";
+        } else if (isDirect) {
+          cls = "border-emerald-500/45 bg-emerald-500/20 text-emerald-200";
+        } else if (useDesd && isPerm) {
+          cls = "border-cyan-400/50 bg-cyan-500/20 text-cyan-200";
+        } else {
+          cls = "border-rose-500/55 bg-rose-500/25 text-rose-100 font-extrabold";
+        }
+        if (!isHighlighted) {
+          cls += " opacity-20";
+        } else if (onlyMissing || noRepeat || opt1Checked || query) {
+          cls += " ring-1 ring-amber-300/70";
+        }
+
+        cell.className = `flex flex-col items-center justify-center rounded-lg border py-1.5 text-[11px] transition cursor-default ${cls}`;
+        cell.title = `Centena ${cent} • ${bicho} (Grupo ${grp}) • Saídas: ${freq}${opt1Checked && isHighlighted ? ' • Base Mínima (Opção 1)' : ''}`;
+        cell.innerHTML = `<span>${cent}</span>`;
+        grid.appendChild(cell);
+      });
+
+      currentFilteredList = filtered;
+      document.getElementById("tabListaCount").textContent = filtered.length;
+      document.getElementById("tabSelecionadosCount").textContent = savedPicks.length || filtered.length;
+      renderSavedPicksAndConference();
+      document.getElementById("canhotoMatchCount").textContent = `${filtered.length} centena(s) atendem aos filtros`;
+      document.getElementById("listaSubtitle").textContent = `Exibindo ${filtered.length} centena(s) com os filtros atuais:`;
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="6" class="px-4 py-8 text-center text-emerald-300/80 font-semibold">🎉 Nenhuma centena faltando com os filtros atuais!</td></tr>`;
+        return;
+      }
+
+      filtered.forEach((item, idx) => {
+        const tr = document.createElement("tr");
+        tr.className = idx % 2 === 0 ? "bg-[#061510]" : "bg-[#081c15]";
+        const tipo = item.isUnique ? "3 Diferentes" : (new Set(item.cent.split('')).size === 1 ? "Terno (3 iguais)" : "Duque (2 iguais)");
+        const statusBadge = item.isDirect
+          ? `<span class="rounded bg-emerald-500/20 px-2 py-0.5 font-bold text-emerald-300">SAIU</span>`
+          : (useDesd && item.isPerm
+              ? `<span class="rounded bg-cyan-500/20 px-2 py-0.5 font-bold text-cyan-200">DESDOBR.</span>`
+              : `<span class="rounded bg-rose-500/25 px-2 py-0.5 font-bold text-rose-200">FALTA</span>`);
+        tr.innerHTML = `
+          <td class="px-3 py-2 font-extrabold text-white">${item.cent}</td>
+          <td class="px-3 py-2 text-emerald-200">${item.dez}</td>
+          <td class="px-3 py-2 text-emerald-100">${String(item.grp).padStart(2, '0')} • ${item.bicho}</td>
+          <td class="px-3 py-2 text-amber-200/90">${tipo}</td>
+          <td class="px-3 py-2 text-cyan-200">${item.freq}</td>
+          <td class="px-3 py-2">${statusBadge}</td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    function renderSorteiosTable() {
+      const tbody = document.getElementById("sorteiosTableBody");
+      tbody.innerHTML = "";
+      const recent = [...scannerResult.sliceConcursos].reverse().slice(0, 50);
+      recent.forEach((d, idx) => {
+        const tr = document.createElement("tr");
+        tr.className = idx % 2 === 0 ? "bg-[#061510]" : "bg-[#081c15]";
+        const cells = d.m.map(m => {
+          const ms = pad4(m);
+          return `<td class="px-3 py-2 font-bold text-emerald-100">${ms.slice(0, 1)}<span class="text-cyan-300">${ms.slice(-3)}</span></td>`;
+        }).join("");
+        tr.innerHTML = `
+          <td class="px-3 py-2 font-extrabold text-white">#${d.c}</td>
+          <td class="px-3 py-2 text-emerald-300/80">${d.d}</td>
+          ${cells}
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    function switchTab(tab) {
+      activeTab = tab;
+      ["canhoto", "lista", "selecionados", "sorteios"].forEach(t => {
+        document.getElementById("pane" + t.charAt(0).toUpperCase() + t.slice(1)).classList.toggle("hidden", t !== tab);
+        const btn = document.getElementById("tabBtn" + t.charAt(0).toUpperCase() + t.slice(1));
+        if (t === tab) {
+          btn.className = "rounded-xl bg-gradient-to-r from-emerald-500 to-teal-400 px-3.5 py-2 text-xs font-extrabold text-slate-950 shadow-sm transition";
+        } else {
+          btn.className = "rounded-xl px-3.5 py-2 text-xs font-bold text-emerald-200 transition hover:bg-emerald-900/40";
+        }
+      });
+    }
+
+    function syncWindowFromSelect() {
+      const sel = document.getElementById("selectWindow");
+      if (sel.value !== "CUSTOM") {
+        const n = parseInt(sel.value, 10);
+        document.getElementById("rangeDraws").value = n;
+        document.getElementById("inputDrawsCount").value = n;
+      }
+      runScanner();
+    }
+
+    function syncWindowFromCustom(val) {
+      const maxVal = drawsData.reduce((acc, d) => acc + d.m.length, 0);
+      const n = Math.max(1, Math.min(maxVal, parseInt(val || maxVal, 10)));
+      document.getElementById("rangeDraws").value = n;
+      document.getElementById("inputDrawsCount").value = n;
+      const sel = document.getElementById("selectWindow");
+      const opts = ["500", "400", "300", "250", "200", "100", "50"];
+      sel.value = opts.includes(String(n)) ? String(n) : "CUSTOM";
+      runScanner();
+    }
+
+    function setQuickDraws(n) {
+      syncWindowFromCustom(n);
+    }
+
+    function saveCurrentFilteredToPicks() {
+      if (!currentFilteredList.length) {
+        showToast("Nenhuma centena no filtro atual para salvar.", "⚠️");
+        return;
+      }
+      savePicksToStorage(currentFilteredList.map(x => x.cent));
+      hasInitializedPicks = true;
+      renderSavedPicksAndConference();
+      showToast(`${savedPicks.length} centena(s) salva(s) na aba Selecionados!`, "💾");
+    }
+
+    function addManualPicks(replaceMode = false) {
+      const raw = document.getElementById("manualPicksInput").value || "";
+      const tokens = raw.match(/\d{1,3}/g) || [];
+      if (!tokens.length) {
+        showToast("Digite ao menos uma centena (ex: 089, 169).", "⚠️");
+        return;
+      }
+      const parsed = tokens.map(t => t.padStart(3, '0').slice(-3));
+      const next = replaceMode ? parsed : [...savedPicks, ...parsed];
+      savePicksToStorage(next);
+      hasInitializedPicks = true;
+      document.getElementById("manualPicksInput").value = "";
+      renderSavedPicksAndConference();
+      showToast(replaceMode ? "Lista de escolhidos substituída!" : "Centenas adicionadas aos escolhidos!", "✅");
+    }
+
+    function replaceManualPicks() {
+      addManualPicks(true);
+    }
+
+    function removeSavedPick(cent) {
+      savePicksToStorage(savedPicks.filter(x => x !== cent));
+      hasInitializedPicks = true;
+      renderSavedPicksAndConference();
+      showToast(`Centena ${cent} removida dos salvos.`, "🗑️");
+    }
+
+    function clearSavedPicks() {
+      savePicksToStorage([]);
+      hasInitializedPicks = true;
+      renderSavedPicksAndConference();
+      showToast("Centenas salvas limpas.", "🗑️");
+    }
+
+    function copySelectedCompact() {
+      const list = savedPicks.length ? savedPicks : currentFilteredList.map(x => x.cent);
+      if (!list.length) {
+        showToast("Nenhuma centena selecionada.", "ℹ️");
+        return;
+      }
+      copyTextFallback(list.join(", "));
+      showToast(`${list.length} centena(s) copiada(s)!`, "📋");
+    }
+
+    function exportSavedPicksCSV() {
+      const list = savedPicks.length ? savedPicks : currentFilteredList.map(x => x.cent);
+      if (!list.length) {
+        showToast("Nenhuma centena para exportar.", "⚠️");
+        return;
+      }
+      const header = "Centena;Dezena;Grupo;Bicho\n";
+      const rows = list.map(c => {
+        const dez = c.slice(-2);
+        const grp = getGrupo(dez);
+        return `${c};${dez};${grp};${BICHOS[grp]}`;
+      }).join("\n");
+      const blob = new Blob(["\uFEFF" + header + rows], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "centenas_escolhidas_salvas.csv";
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast("CSV dos escolhidos exportado!", "📥");
+    }
+
+    function addExtraConferenceDraw() {
+      const raw = document.getElementById("confExtraDrawsInput").value || "";
+      const concMatch = raw.match(/#?(\d{3,6})\s*:/);
+      const concNum = concMatch ? parseInt(concMatch[1], 10) : ((drawsData[drawsData.length - 1]?.c || 6117) + extraConferenceDraws.length + 1);
+      const nums = (raw.replace(/#?\d{3,6}\s*:/, '').match(/\d{1,4}/g) || []).map(Number).slice(0, 5);
+      if (!nums.length) {
+        showToast("Informe ao menos 1 milhar/centena para conferir.", "⚠️");
+        return;
+      }
+      const now = new Date();
+      const dStr = `${String(now.getDate()).padStart(2, '0')}/${String(now.getMonth() + 1).padStart(2, '0')}/${now.getFullYear()}`;
+      extraConferenceDraws.push({ c: concNum, d: dStr, m: nums, extra: true });
+      saveExtraConferenceDraws();
+      document.getElementById("confExtraDrawsInput").value = "";
+      renderPosteriorConference();
+      showToast(`Resultado #${concNum} adicionado à conferência!`, "🔎");
+    }
+
+    function renderSavedPicksAndConference() {
+      const chipsEl = document.getElementById("selecionadosChips");
+      const resumoEl = document.getElementById("selecionadosResumo");
+      const descEl = document.getElementById("selecionadosFiltrosDesc");
+      const countBadge = document.getElementById("tabSelecionadosCount");
+      if (!chipsEl) return;
+
+      if (!hasInitializedPicks && savedPicks.length === 0 && currentFilteredList.length > 0) {
+        const opt1 = document.getElementById("toggleOption1Bases")?.checked;
+        if (opt1) {
+          savePicksToStorage(currentFilteredList.map(x => x.cent));
+        }
+        hasInitializedPicks = true;
+      }
+
+      const activePicks = savedPicks;
+      if (countBadge) countBadge.textContent = activePicks.length;
+      resumoEl.textContent = `${activePicks.length} centena(s) salva(s) nos escolhidos`;
+      descEl.textContent = activePicks.length
+        ? `Salvas: ${activePicks.join(", ")}`
+        : "Clique em 'Salvar Filtro Atual' ou digite centenas acima para manter salvas.";
+
+      chipsEl.innerHTML = "";
+      if (!activePicks.length) {
+        chipsEl.innerHTML = `<span class="text-xs text-emerald-300/75">Nenhuma centena salva ainda. Use "Salvar Filtro Atual" ou adicione manualmente.</span>`;
+      } else {
+        activePicks.forEach(c => {
+          const dez = c.slice(-2);
+          const grp = getGrupo(dez);
+          const chip = document.createElement("span");
+          chip.className = "inline-flex items-center gap-1.5 rounded-lg border border-amber-400/50 bg-amber-400/15 px-2.5 py-1 text-xs font-extrabold text-amber-100";
+          chip.innerHTML = `<span>${c}</span><span class="text-[10px] font-normal text-amber-200/75">(${BICHOS[grp]})</span><button type="button" onclick="removeSavedPick('${c}')" class="ml-0.5 text-amber-300 hover:text-rose-300" title="Remover">×</button>`;
+          chipsEl.appendChild(chip);
+        });
+      }
+
+      const confInput = document.getElementById("confFromConcurso");
+      if (confInput && !confInput.value && scannerResult?.lastD) {
+        confInput.value = scannerResult.lastD.c;
+      }
+      renderPosteriorConference();
+    }
+
+    function renderPosteriorConference() {
+      const tbody = document.getElementById("confTableBody");
+      if (!tbody) return;
+      const picksSet = new Set(savedPicks);
+      const picksPermMap = new Map();
+      savedPicks.forEach(c => {
+        getPermutations(c).forEach(p => {
+          if (!picksPermMap.has(p)) picksPermMap.set(p, c);
+        });
+      });
+
+      const fromC = parseInt(document.getElementById("confFromConcurso")?.value || (scannerResult?.lastD?.c || 6117), 10);
+      const mode = document.getElementById("confMode")?.value || "ALL";
+
+      const allPosterior = [
+        ...drawsData.filter(d => d.c >= fromC),
+        ...extraConferenceDraws
+      ].sort((a, b) => b.c - a.c);
+
+      const hits = [];
+      const basesHitSet = new Set();
+      let directCount = 0;
+      let permCount = 0;
+
+      allPosterior.forEach(conc => {
+        conc.m.forEach((milhar, idx) => {
+          const premio = idx + 1;
+          const ms = pad4(milhar);
+          const cent = ms.slice(-3);
+          const isDirect = picksSet.has(cent);
+          const basePerm = picksPermMap.get(cent);
+          const isPerm = !isDirect && Boolean(basePerm);
+
+          if (mode === "DIRECT" && !isDirect) return;
+          if (mode === "PERM" && !isPerm) return;
+          if (mode === "ALL" && !isDirect && !isPerm) return;
+
+          if (isDirect) {
+            directCount++;
+            basesHitSet.add(cent);
+            hits.push({ c: conc.c, d: conc.d, premio, ms, cent, tipo: "DIRETO (EXATO)", base: cent, extra: conc.extra });
+          } else if (isPerm) {
+            permCount++;
+            basesHitSet.add(basePerm);
+            hits.push({ c: conc.c, d: conc.d, premio, ms, cent, tipo: "DESDOBRAMENTO", base: basePerm, extra: conc.extra });
+          }
+        });
+      });
+
+      document.getElementById("confTotalConcursos").textContent = allPosterior.length;
+      document.getElementById("confDirectHits").textContent = directCount;
+      document.getElementById("confPermHits").textContent = permCount;
+      document.getElementById("confBasesHit").textContent = `${basesHitSet.size} / ${savedPicks.length}`;
+
+      tbody.innerHTML = "";
+      if (!savedPicks.length) {
+        tbody.innerHTML = `<tr><td colspan="6" class="px-4 py-6 text-center text-cyan-200/75">Salve centenas acima para iniciar a conferência posterior.</td></tr>`;
+        return;
+      }
+      if (!hits.length) {
+        tbody.innerHTML = `<tr><td colspan="6" class="px-4 py-6 text-center text-cyan-200/75">Nenhum acerto encontrado a partir do concurso #${fromC} para os números salvos.</td></tr>`;
+        return;
+      }
+
+      hits.forEach((h, i) => {
+        const tr = document.createElement("tr");
+        tr.className = i % 2 === 0 ? "bg-[#051218]" : "bg-[#071a22]";
+        const badge = h.tipo.startsWith("DIRETO")
+          ? `<span class="rounded bg-emerald-500/25 px-2 py-0.5 font-extrabold text-emerald-200">${h.tipo}</span>`
+          : `<span class="rounded bg-amber-400/25 px-2 py-0.5 font-extrabold text-amber-200">${h.tipo}</span>`;
+        tr.innerHTML = `
+          <td class="px-3 py-2 font-extrabold text-white">#${h.c}${h.extra ? ' <span class="text-[10px] text-cyan-300">(EXTRA)</span>' : ''}</td>
+          <td class="px-3 py-2 text-cyan-200/80">${h.d}</td>
+          <td class="px-3 py-2 text-white">${h.premio}º</td>
+          <td class="px-3 py-2 font-bold text-white">${h.ms.slice(0, 1)}<span class="text-amber-300">${h.cent}</span></td>
+          <td class="px-3 py-2">${badge}</td>
+          <td class="px-3 py-2 font-extrabold text-amber-200">${h.base}</td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    function copyFilteredList() {
+      if (!currentFilteredList.length) {
+        showToast("Nenhuma centena na lista filtrada.", "ℹ️");
+        return;
+      }
+      copyTextFallback(currentFilteredList.map(x => x.cent).join(" "));
+      showToast(`${currentFilteredList.length} centena(s) copiada(s)!`, "📋");
+    }
+
+    function exportFilteredCSV() {
+      const header = "Centena;Dezena;Grupo;Bicho;Saidas;Status\n";
+      const rows = currentFilteredList.map(x => {
+        const st = x.isDirect ? "SAIU" : (scannerResult.useDesd && x.isPerm ? "DESDOBRAMENTO" : "FALTA");
+        return `${x.cent};${x.dez};${x.grp};${x.bicho};${x.freq};${st}`;
+      }).join("\n");
+      const blob = new Blob(["\uFEFF" + header + rows], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "scanner_loteria_federal_centenas_v5.csv";
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast("CSV exportado com sucesso!", "📥");
+    }
+
+    function openModal(id) {
+      document.getElementById(id).classList.remove("hidden");
+      document.getElementById(id).classList.add("flex");
+      const lastC = drawsData[drawsData.length - 1].c;
+      document.getElementById("inputConcurso").value = lastC + 1;
+      const now = new Date();
+      document.getElementById("inputData").value = `${String(now.getDate()).padStart(2, '0')}/${String(now.getMonth() + 1).padStart(2, '0')}/${now.getFullYear()}`;
+    }
+
+    function closeModal(id) {
+      document.getElementById(id).classList.add("hidden");
+      document.getElementById(id).classList.remove("flex");
+    }
+
+    function switchModalTab(tab) {
+      document.getElementById("manualDrawForm").classList.toggle("hidden", tab !== "manual");
+      document.getElementById("fileUploadPane").classList.toggle("hidden", tab !== "file");
+      document.getElementById("tabManualBtn").className = tab === "manual" ? "flex-1 rounded-lg bg-emerald-500 py-1.5 text-xs font-bold text-slate-950 transition" : "flex-1 rounded-lg py-1.5 text-xs font-bold text-emerald-200 transition hover:bg-emerald-900/40";
+      document.getElementById("tabFileBtn").className = tab === "file" ? "flex-1 rounded-lg bg-emerald-500 py-1.5 text-xs font-bold text-slate-950 transition" : "flex-1 rounded-lg py-1.5 text-xs font-bold text-emerald-200 transition hover:bg-emerald-900/40";
+    }
+
+    function handleAddManualDraw(e) {
+      e.preventDefault();
+      const c = parseInt(document.getElementById("inputConcurso").value, 10);
+      const d = document.getElementById("inputData").value.trim();
+      const m = (document.getElementById("inputMilhares").value.match(/\d+/g) || []).map(Number).slice(0, 5);
+      if (m.length !== 5) {
+        showToast("Informe exatamente 5 milhares (1º ao 5º prêmio).", "⚠️");
+        return;
+      }
+      const next = [...drawsData];
+      const idx = next.findIndex(x => x.c === c);
+      if (idx >= 0) next[idx] = { c, d, m };
+      else next.push({ c, d, m });
+      saveDraws(next);
+      closeModal("modalAddDraw");
+      runScanner();
+      showToast(`Concurso #${c} adicionado!`, "✅");
+    }
+
+    function handleFileUpload(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function (evt) {
+        try {
+          const data = new Uint8Array(evt.target.result);
+          const wb = XLSX.read(data, { type: "array" });
+          const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: "" });
+          const byConc = new Map();
+          rows.forEach(r => {
+            const c = parseInt(r.concurso ?? r.Concurso, 10);
+            const p = parseInt(r.premio ?? r.Premio ?? r['Prêmio'], 10);
+            const m = parseInt(r.milhar ?? r.Milhar, 10);
+            const dRaw = String(r.data ?? r.Data ?? "");
+            if (isNaN(c) || isNaN(p) || isNaN(m)) return;
+            if (!byConc.has(c)) byConc.set(c, { c, d: dRaw, map: {} });
+            byConc.get(c).map[p] = m;
+          });
+          const imported = [];
+          byConc.forEach(obj => {
+            const m = [1, 2, 3, 4, 5].map(p => obj.map[p]).filter(v => v !== undefined);
+            if (m.length === 5) imported.push({ c: obj.c, d: obj.d, m });
+          });
+          if (imported.length > 0) {
+            saveDraws(imported);
+            closeModal("modalAddDraw");
+            runScanner();
+            showToast(`${imported.length} concursos importados!`, "📊");
+          } else {
+            showToast("Não foi possível ler os concursos do arquivo.", "⚠️");
+          }
+        } catch (_) {
+          showToast("Erro ao ler o arquivo.", "⚠️");
+        }
+      };
+      reader.readAsArrayBuffer(file);
+    }
+
+    function resetDefaultData() {
+      try { localStorage.removeItem(STORAGE_KEY); } catch (_) {}
+      drawsData = JSON.parse(JSON.stringify(DEFAULT_DRAWS));
+      document.getElementById("selectWindow").value = "500";
+      document.getElementById("rangeDraws").value = "500";
+      document.getElementById("inputDrawsCount").value = "500";
+      document.getElementById("selectPremio").value = "ALL";
+      document.getElementById("toggleOnlyMissing").checked = true;
+      document.getElementById("toggleNoRepeat").checked = true;
+      document.getElementById("toggleDesdobramento").checked = true;
+      if (document.getElementById("toggleOption1Bases")) document.getElementById("toggleOption1Bases").checked = false;
+      document.getElementById("searchInput").value = "";
+      runScanner();
+      showToast("Base padrão (500 sorteios) restaurada!", "↺");
+    }
+
+    window.addEventListener("DOMContentLoaded", runScanner);
+  </script>
+</body>
+</html>
